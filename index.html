@@ -722,9 +722,10 @@ function toggleInstr() {
   }, { passive: false });
 
   // ── Touch ──
-  let t0 = null, tDist0 = 0;
+  let t0 = null, tDist0 = 0, hasMoved = false;
   scene.addEventListener('touchstart', e => {
     cancelAnimationFrame(raf); velX = velY = 0;
+    hasMoved = false;
     if (e.touches.length === 1) {
       isDrag = true;
       t0 = { x: e.touches[0].clientX, y: e.touches[0].clientY };
@@ -741,12 +742,14 @@ function toggleInstr() {
     if (e.touches.length === 1 && isDrag && t0) {
       const dx = e.touches[0].clientX - t0.x;
       const dy = e.touches[0].clientY - t0.y;
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) hasMoved = true;
       velX = -dy * 0.45; velY = dx * 0.45;
       rotX = Math.max(-30, Math.min(85, rotX + velX));
       rotY += velY;
       t0 = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       apply();
     } else if (e.touches.length === 2) {
+      hasMoved = true;
       const d = Math.hypot(
         e.touches[0].clientX - e.touches[1].clientX,
         e.touches[0].clientY - e.touches[1].clientY);
@@ -754,9 +757,17 @@ function toggleInstr() {
       tDist0 = d; apply();
     }
   }, { passive: false });
-  scene.addEventListener('touchend', () => {
-    isDrag = false; t0 = null; startInertia();
+  scene.addEventListener('touchend', e => {
+    if (!hasMoved && t0) {
+      const touch = e.changedTouches[0];
+      const el = document.elementFromPoint(touch.clientX, touch.clientY);
+      const node = el && el.closest('.node');
+      if (node) selectNode(node.id.replace('node-', ''));
+    }
+    isDrag = false; t0 = null;
+    if (hasMoved) startInertia();
   });
+  scene.addEventListener('touchcancel', () => { isDrag = false; t0 = null; hasMoved = false; });
 
   // ── Double-click reset ──
   scene.addEventListener('dblclick', () => {
